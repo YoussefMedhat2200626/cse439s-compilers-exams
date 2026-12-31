@@ -133,9 +133,29 @@
       border: 1px solid var(--border); background: #fff;
     }
     .q-card {
+      position: relative;
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 12px; padding: 15px 16px; box-shadow: var(--shadow);
+      transition: border-color .15s ease;
     }
+    .q-card:hover { border-color: var(--accent); }
+    .jump-ans-btn {
+      position: absolute; top: 10px; right: 12px; z-index: 5;
+      background: var(--accent); color: #0b1120; border: none;
+      border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; opacity: 0; pointer-events: none;
+      transform: translateY(-2px); transition: opacity .15s ease, transform .15s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+    }
+    .q-card:hover .jump-ans-btn, .jump-ans-btn:focus-visible {
+      opacity: 1; pointer-events: auto; transform: translateY(0);
+    }
+    .jump-ans-btn:hover { filter: brightness(1.08); }
+    @keyframes ansPulse {
+      0% { box-shadow: 0 0 0 0 rgba(56,189,248,0.65); }
+      100% { box-shadow: 0 0 0 12px rgba(56,189,248,0); }
+    }
+    .ans-flash { animation: ansPulse 0.9s ease-out; }
     .q-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .q-num {
       font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 6px;
@@ -1390,6 +1410,7 @@
             : `<span class="ref-badge ${refCls}">${refIcon} ${esc(refText)}</span>`;
 
           card.innerHTML = `
+            <button type="button" class="jump-ans-btn" data-jump-ans title="Reveal all steps and jump straight to the answer">⚡ Jump to Answer</button>
             <div class="q-header">
               <span class="q-num">Q${esc(q.number)}</span>
               <div class="q-prompt">${prettyText(q.prompt)}</div>
@@ -1401,7 +1422,7 @@
               </button>
               ${!isOpen && steps.length > 1 ? `<button type="button" class="btn" data-show-all>Show All Steps</button>` : ""}
             </div>
-            <div class="exp-box ${isOpen ? "show" : ""}">
+            <div class="exp-box ${isOpen ? "show" : ""}" id="exp-${esc(q.id)}">
               <div class="exp-top">
                 <span class="verdict ${state.skipped[q.id] ? "ok" : "info"}">
                   ${state.skipped[q.id] ? "⏭ Skipped (Out of scope · marked done)" : `Interactive Walkthrough (${Math.min(shown, steps.length)} / ${steps.length} steps)`}
@@ -1410,7 +1431,7 @@
               </div>
               <div class="steps-wrap" data-steps-container></div>
               <div class="step-controls" data-step-ctrl></div>
-              ${shown >= steps.length && q.answer ? `<div class="ans-summary">Final Answer: ${prettyText(q.answer)}</div>` : ""}
+              ${shown >= steps.length && q.answer ? `<div class="ans-summary" id="ans-${esc(q.id)}">Final Answer: ${prettyText(q.answer)}</div>` : ""}
               <div class="self-grade">
                 <span>Self-check:</span>
                 <button type="button" class="btn ok-btn ${state.grades[q.id]==="ok"?"active":""}" data-grade="ok">✓ Got it</button>
@@ -1461,6 +1482,11 @@
               openSlideModal(lbl, [{ key, label: lbl }]);
             };
           });
+          card.querySelector("[data-jump-ans]").onclick = () => {
+            state.stepCounts[q.id] = steps.length;
+            saveState();
+            render(false, "ans:" + q.id);
+          };
           card.querySelector("[data-start-steps]").onclick = () => {
             state.stepCounts[q.id] = isOpen ? 0 : 1;
             saveState(); render(false);
@@ -1499,8 +1525,18 @@
 
       if (!resetScroll && !pageChanged) rightPane.scrollTop = prevRight;
       if (focusQid) {
-        const el = document.getElementById("card-" + focusQid);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (focusQid.startsWith("ans:")) {
+          const qid = focusQid.slice(4);
+          const target = document.getElementById("ans-" + qid) || document.getElementById("exp-" + qid) || document.getElementById("card-" + qid);
+          if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            target.classList.add("ans-flash");
+            setTimeout(() => target.classList.remove("ans-flash"), 950);
+          }
+        } else {
+          const el = document.getElementById("card-" + focusQid);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
       }
     }
 
