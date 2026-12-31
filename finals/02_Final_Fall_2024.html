@@ -545,29 +545,8 @@
 
       const acceptStates = auto.acceptStates instanceof Set ? auto.acceptStates : new Set(auto.acceptStates || []);
       auto = { ...auto, acceptStates };
-      // Layout states cleanly on a wide ellipse (n >= 3) so NO chord ever passes through another node!
-      const n = auto.states.length;
-      const W = n === 1 ? 320 : Math.max(500, Math.min(720, n * 96));
-      const H = n <= 2 ? 190 : (n <= 4 ? 260 : (n <= 8 ? 310 : 380));
-      const R = n > 10 ? 19 : 22;
-      const pos = {};
-      const cx = W / 2, cy = H / 2;
-      const rx = W / 2 - 78, ry = H / 2 - 58;
-      if (n === 1) {
-        pos[auto.states[0]] = { x: cx + 10, y: cy + 8 };
-      } else if (n === 2) {
-        auto.states.forEach((s, i) => {
-          pos[s] = { x: W * 0.3 + i * (W * 0.4), y: cy + 12 };
-        });
-      } else {
-        auto.states.forEach((s, i) => {
-          // Start at left (PI) and go clockwise
-          const ang = Math.PI + (2 * Math.PI * i) / n;
-          pos[s] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
-        });
-      }
 
-      // Group transitions by (from, to) to combine labels like "0, 1"
+      // Group transitions by (from, to) first so we can optimize state order to minimize edge crossings!
       const edgeMap = new Map();
       auto.transitions.forEach(t => {
         const k = t.from + "||" + t.to;
@@ -575,6 +554,113 @@
         const e = edgeMap.get(k);
         if (!e.syms.includes(t.sym)) e.syms.push(t.sym);
       });
+
+      // Build undirected unique edge list (excluding self-loops) for crossing minimization
+      const undirEdges = [];
+      const uSeen = new Set();
+      edgeMap.forEach(e => {
+        if (e.from === e.to) return;
+        const k = e.from < e.to ? e.from + "||" + e.to : e.to + "||" + e.from;
+        if (!uSeen.has(k)) { uSeen.add(k); undirEdges.push([e.from, e.to]); }
+      });
+
+      function countCrossings(order) {
+        const idx = Object.fromEntries(order.map((s, i) => [s, i]));
+        let c = 0;
+        for (let i = 0; i < undirEdges.length; i++) {
+          let a = idx[undirEdges[i][0]], b = idx[undirEdges[i][1]];
+          if (a > b) { const t = a; a = b; b = t; }
+          for (let j = i + 1; j < undirEdges.length; j++) {
+            let x = idx[undirEdges[j][0]], y = idx[undirEdges[j][1]];
+            if (x > y) { const t = x; x = y; y = t; }
+            if ((a < x && x < b && b < y) || (x < a && a < y && y < b)) c++;
+          }
+        }
+        // Tie-breaker: prefer shorter chord distances (adjacent edges on perimeter)
+        let distSum = 0;
+        const m = order.length;
+        for (const [u, v] of undirEdges) {
+          const d = Math.abs(idx[u] - idx[v]);
+          distSum += Math.min(d, m - d);
+        }
+        return c * 1000 + distSum;
+      }
+
+      // Keep startState at index 0, optimize order of remaining states to eliminate crossings!
+      let orderedStates = [...auto.states];
+      const stIdx = orderedStates.indexOf(auto.startState);
+      if (stIdx > 0) {
+        orderedStates.splice(stIdx, 1);
+        orderedStates.unshift(auto.startState);
+      }
+      const n = orderedStates.length;
+      if (n >= 4 && n <= 6) {
+        // Exact exhaustive search over (n-1)! <= 120 permutations
+        let bestOrder = [...orderedStates];
+        let bestScore = countCrossings(bestOrder);
+        const rest = orderedStates.slice(1);
+        function permute(arr, l) {
+          if (l === arr.length) {
+            const cand = [orderedStates[0], ...arr];
+            const sc = countCrossings(cand);
+            if (sc < bestScore) { bestScore = sc; bestOrder = cand; }
+            return;
+          }
+          for (let i = l; i < arr.length; i++) {
+            [arr[l], arr[i]] = [arr[i], arr[l]];
+            permute(arr, l + 1);
+            [arr[l], arr[i]] = [arr[i], arr[l]];
+          }
+        }
+        permute(rest, 0);
+        orderedStates = bestOrder;
+      } else if (n > 6) {
+        // 2-opt hill climbing to reduce crossings on larger NFAs/DFAs
+        let bestScore = countCrossings(orderedStates);
+        let improved = true;
+        for (let pass = 0; pass < 6 && improved; pass++) {
+          improved = false;
+          for (let i = 1; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+              [orderedStates[i], orderedStates[j]] = [orderedStates[j], orderedStates[i]];
+              const sc = countCrossings(orderedStates);
+              if (sc < bestScore) { bestScore = sc; improved = true; }
+              else [orderedStates[i], orderedStates[j]] = [orderedStates[j], orderedStates[i]];
+            }
+          }
+        }
+      }
+
+      // Layout states cleanly (4-corner rectangle for n=4, wide ellipse for others)
+      const W = n === 1 ? 320 : Math.max(500, Math.min(720, n * 96));
+      const H = n <= 2 ? 190 : (n <= 4 ? 260 : (n <= 8 ? 310 : 380));
+      const R = n > 10 ? 19 : 22;
+      const pos = {};
+      const cx = W / 2, cy = H / 2;
+      const rx = W / 2 - 86, ry = H / 2 - 58;
+      if (n === 1) {
+        pos[orderedStates[0]] = { x: cx + 10, y: cy + 8 };
+      } else if (n === 2) {
+        orderedStates.forEach((s, i) => {
+          pos[s] = { x: W * 0.3 + i * (W * 0.4), y: cy + 12 };
+        });
+      } else if (n === 4) {
+        // Clean 2x2 rectangle corners: TL (start), TR, BR, BL -> zero diagonal crossings for parity/4-cycle DFAs!
+        const dx = 140, dy = 72;
+        const corners = [
+          { x: cx - dx, y: cy - dy },
+          { x: cx + dx, y: cy - dy },
+          { x: cx + dx, y: cy + dy },
+          { x: cx - dx, y: cy + dy }
+        ];
+        orderedStates.forEach((s, i) => { pos[s] = corners[i]; });
+      } else {
+        orderedStates.forEach((s, i) => {
+          // Start at left (PI) and go clockwise
+          const ang = Math.PI + (2 * Math.PI * i) / n;
+          pos[s] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
+        });
+      }
 
       const uid = "m" + Math.random().toString(36).slice(2, 8);
       let activeSet = new Set([auto.startState]);
