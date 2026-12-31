@@ -1420,9 +1420,9 @@
           hwCard.innerHTML = `
             <div class="hw-head" data-hw-toggle>
               <span>✍️ ${esc(hw.title)}</span>
-              <span style="font-size:12px;color:var(--accent);" data-hw-arrow>Hide ▴</span>
+              <span style="font-size:12px;color:var(--accent);" data-hw-arrow>Show ▾</span>
             </div>
-            <div class="hw-body">
+            <div class="hw-body collapsed">
               ${hw.fixes ? `<div class="hw-fixes">${prettyText(hw.fixes)}</div>` : ""}
               <img class="hw-img" src="${hw.image}" alt="${esc(hw.title)}" />
             </div>`;
