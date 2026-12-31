@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Design of Compilers (CSE439s) — Dr. Sahar Final Exams</title>
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+      --accent-soft: rgba(56,189,248,0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 32px 20px 60px; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 25px; }
+    .sub { color: var(--muted); margin: 0 0 26px; font-size: 14px; }
+    h2 {
+      font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--accent); margin: 24px 0 12px;
+      border-bottom: 1px solid var(--border); padding-bottom: 6px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 15px 17px;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    a.card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+    .order-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .card-title { font-size: 15.5px; font-weight: 700; margin: 0 0 5px; }
+    .card-meta { font-size: 12.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Design of Compilers (CSE439s) — Final Exams</h1>
+    <p class="sub">All 17 Dr. Sahar Final Exams (newest → oldest). Original exam pages on the left; interactive step-by-step solutions, HTML tables, and live SVG NFA/DFA simulators on the right.</p>
+    <h2>Dr. Sahar Final Exams (Newest → Oldest)</h2>
+    <div class="grid"><a class="card" href="finals/01_Final_Fall_2025.html">
+          <div class="card-top"><span class="order-tag">#1</span><span class="card-meta">4 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2025</div>
+          <div class="card-meta">27 questions · 27 in slides</div>
+        </a>
+<a class="card" href="finals/02_Final_Fall_2024.html">
+          <div class="card-top"><span class="order-tag">#2</span><span class="card-meta">5 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2024</div>
+          <div class="card-meta">21 questions · 21 in slides</div>
+        </a>
+<a class="card" href="finals/03_Final_Fall_2023.html">
+          <div class="card-top"><span class="order-tag">#3</span><span class="card-meta">4 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2023</div>
+          <div class="card-meta">26 questions · 26 in slides</div>
+        </a>
+<a class="card" href="finals/04_Final_Fall_2022.html">
+          <div class="card-top"><span class="order-tag">#4</span><span class="card-meta">4 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2022</div>
+          <div class="card-meta">19 questions · 19 in slides</div>
+        </a>
+<a class="card" href="finals/05_Final_Fall_2021.html">
+          <div class="card-top"><span class="order-tag">#5</span><span class="card-meta">3 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2021</div>
+          <div class="card-meta">19 questions · 19 in slides</div>
+        </a>
+<a class="card" href="finals/06_Final_Fall_2020.html">
+          <div class="card-top"><span class="order-tag">#6</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2020</div>
+          <div class="card-meta">22 questions · 22 in slides</div>
+        </a>
+<a class="card" href="finals/07_Final_Fall_2019.html">
+          <div class="card-top"><span class="order-tag">#7</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2019</div>
+          <div class="card-meta">22 questions · 22 in slides</div>
+        </a>
+<a class="card" href="finals/08_Final_Spring_2019_Credit.html">
+          <div class="card-top"><span class="order-tag">#8</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Spring 2019 (Credit)</div>
+          <div class="card-meta">17 questions · 17 in slides</div>
+        </a>
+<a class="card" href="finals/09_Final_Fall_2018.html">
+          <div class="card-top"><span class="order-tag">#9</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2018</div>
+          <div class="card-meta">22 questions · 22 in slides</div>
+        </a>
+<a class="card" href="finals/10_Final_Summer_2018_Credit.html">
+          <div class="card-top"><span class="order-tag">#10</span><span class="card-meta">4 pages</span></div>
+          <div class="card-title">Final Exam — Summer 2018 (Credit)</div>
+          <div class="card-meta">12 questions · 12 in slides</div>
+        </a>
+<a class="card" href="finals/11_Final_Spring_2016_Credit.html">
+          <div class="card-top"><span class="order-tag">#11</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Spring 2016 (Credit)</div>
+          <div class="card-meta">15 questions · 15 in slides</div>
+        </a>
+<a class="card" href="finals/12_Final_Fall_2015.html">
+          <div class="card-top"><span class="order-tag">#12</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2015</div>
+          <div class="card-meta">17 questions · 17 in slides</div>
+        </a>
+<a class="card" href="finals/13_Final_Spring_2015_Credit.html">
+          <div class="card-top"><span class="order-tag">#13</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Spring 2015 (Credit)</div>
+          <div class="card-meta">16 questions · 16 in slides</div>
+        </a>
+<a class="card" href="finals/14_Final_Fall_2014.html">
+          <div class="card-top"><span class="order-tag">#14</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2014</div>
+          <div class="card-meta">11 questions · 6 in slides · 5 outside slides</div>
+        </a>
+<a class="card" href="finals/15_Final_Spring_2014_Credit.html">
+          <div class="card-top"><span class="order-tag">#15</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Spring 2014 (Credit)</div>
+          <div class="card-meta">15 questions · 15 in slides</div>
+        </a>
+<a class="card" href="finals/16_Final_Fall_2013.html">
+          <div class="card-top"><span class="order-tag">#16</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2013</div>
+          <div class="card-meta">15 questions · 14 in slides · 1 outside slides</div>
+        </a>
+<a class="card" href="finals/17_Final_Fall_2012.html">
+          <div class="card-top"><span class="order-tag">#17</span><span class="card-meta">2 pages</span></div>
+          <div class="card-title">Final Exam — Fall 2012</div>
+          <div class="card-meta">17 questions · 15 in slides · 2 outside slides</div>
+        </a></div>
+  </div>
+</body>
+</html>
