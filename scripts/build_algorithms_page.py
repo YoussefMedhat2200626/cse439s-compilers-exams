@@ -1,20 +1,56 @@
 #!/usr/bin/env python3
 """Build algorithms.html — All Exam Algorithms with Official Lecture Slide Screenshots & 5-Second Memory Hooks."""
+import base64
 import html
+import io
 import json
 import os
 import sys
+from PIL import Image
 
 SCRATCH = "/home/goldest/.gemini/antigravity/brain/0672d645-24f1-4637-847d-eb076187428e/scratch"
 sys.path.insert(0, SCRATCH)
 import build_comp_exams as BCE
 
+DATA_DIR = os.path.join(SCRATCH, "comp_exam_data")
 OUT_HTML = os.path.join(BCE.BASE_OUT, "algorithms.html")
+
+def crop_exam_q(exam_json_name: str, qid: str):
+    fp = os.path.join(DATA_DIR, exam_json_name)
+    if not os.path.exists(fp):
+        return "", "", ""
+    ex = json.load(open(fp, encoding="utf-8"))
+    safe = ex["term"].replace(" ", "_").replace("(", "").replace(")", "")
+    href = f"finals/{ex['order']:02d}_Final_{safe}.html"
+    for pg in ex["pages"]:
+        for q in pg["questions"]:
+            if q["id"] == qid:
+                img_path = os.path.normpath(os.path.join(BCE.BASE_OUT, "finals", pg["image"]))
+                if not os.path.exists(img_path):
+                    return "", "", ""
+                im = Image.open(img_path).convert("RGB")
+                W, H = im.size
+                band = q.get("imgBand")
+                if band and len(band) == 2:
+                    y1 = max(0, int(((float(band[0]) - 1.5) / 100.0) * H))
+                    y2 = min(H, int(((max(float(band[1]), float(band[0]) + 5.5) + 1.5) / 100.0) * H))
+                else:
+                    y1, y2 = 0, int(H * 0.25)
+                crop = im.crop((int(W * 0.04), y1, int(W * 0.96), y2))
+                if crop.width > 1100:
+                    crop = crop.resize((1100, int(crop.height * 1100 / crop.width)), Image.LANCZOS)
+                buf = io.BytesIO()
+                crop.save(buf, format="JPEG", quality=84, optimize=True)
+                b64 = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+                lbl = f"{ex['term']} — Q{str(q.get('number', qid)).lstrip('Qq')}"
+                return b64, lbl, href
+    return "", "", ""
 
 ALGORITHMS = [
     {
         "id": "left_recursion",
         "rank": 1,
+        "examQ": ("final_fall_2025.json", "Q2c1"),
         "count": "Asked 6×",
         "chapter": "Ch 4 Part 1 · Slides 35–36",
         "title": "General Left Recursion Removal Algorithm",
@@ -35,6 +71,7 @@ end for;""",
     {
         "id": "ll1_ast",
         "rank": 2,
+        "examQ": ("final_fall_2025.json", "Q2b"),
         "count": "Asked 5×",
         "chapter": "Ch 4 P1 Slide 25 + Ch 4 P2 Slides 11–14",
         "title": "Unified LL(1) Parsing Algorithm with Syntax-Tree Modifications",
@@ -85,6 +122,7 @@ else error;""",
     {
         "id": "ll1_table",
         "rank": 3,
+        "examQ": ("final_fall_2025.json", "Q3a"),
         "count": "Asked 5×",
         "chapter": "Ch 4 Part 2 · Slide 35 (Verbatim)",
         "title": "Algorithm for Constructing LL(1) Parsing Tables",
@@ -104,6 +142,7 @@ else error;""",
     {
         "id": "slr1_conditions",
         "rank": 4,
+        "examQ": ("final_fall_2025.json", "Q4d"),
         "count": "Asked 4×",
         "chapter": "Ch 5 Part 2 · Slide 6",
         "title": "Two Conditions for an SLR(1) Grammar",
@@ -123,6 +162,7 @@ else error;""",
     {
         "id": "slr1_algo",
         "rank": 5,
+        "examQ": ("final_fall_2024.json", "Q4a"),
         "count": "Asked 3×",
         "chapter": "Ch 5 Part 2 · Slides 4–5",
         "title": "The SLR(1) Parsing Algorithm",
@@ -152,6 +192,7 @@ else error;""",
     {
         "id": "first_set",
         "rank": 6,
+        "examQ": ("final_fall_2022.json", "q3a"),
         "count": "Asked 3×",
         "chapter": "Ch 4 Part 2 · Slide 18",
         "title": "Algorithm for Computing First(X)",
@@ -173,6 +214,7 @@ Repeat until no new symbols can be added to any First set:
     {
         "id": "follow_set",
         "rank": 7,
+        "examQ": ("final_fall_2022.json", "q3a"),
         "count": "Asked 3×",
         "chapter": "Ch 4 Part 2 · Slide 27",
         "title": "Algorithm for Computing Follow(A)",
@@ -207,6 +249,16 @@ def main():
                     f'<img src="{b64}" alt="{html.escape(lbl)}" loading="lazy" /></div>'
                 )
         slides_grid = f'<div class="sl-grid">{"".join(slide_imgs)}</div>' if slide_imgs else ""
+        eq_html = ""
+        if a.get("examQ"):
+            eb64, elbl, ehref = crop_exam_q(*a["examQ"])
+            if eb64:
+                eq_html = (
+                    f'<div class="eq-box"><div class="eq-cap">'
+                    f'<span>📝 Exam Question ({html.escape(elbl)})</span>'
+                    f'<a href="{html.escape(ehref)}">Open Full Exam →</a></div>'
+                    f'<img src="{eb64}" alt="{html.escape(elbl)}" loading="lazy" /></div>'
+                )
         cards_html.append(f"""
         <article class="algo-card" id="{a['id']}">
           <div class="a-head">
@@ -216,6 +268,7 @@ def main():
             </div>
           </div>
           <h2>{html.escape(a['title'])}</h2>
+          {eq_html}
           <div class="hook-bar">⚡ 5-Second Hook: <span>{html.escape(a['hook'])}</span></div>
           {slides_grid}
           <div class="code-lbl">Exam-Ready Verbatim Algorithm</div>
@@ -308,6 +361,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background: #0b1628; color: #7dd3fc; font-size: 12px; font-weight: 800; padding: 6px 12px;
   }
   .sl-card img { display: block; width: 100%; height: auto; }
+  .eq-box {
+    border: 1.5px solid rgba(245,158,11,0.5); border-radius: 12px; overflow: hidden;
+    background: #fff; margin-bottom: 14px;
+  }
+  .eq-cap {
+    background: linear-gradient(90deg, #1b1610, #2a1f10); color: #fde68a;
+    font-size: 12px; font-weight: 800; padding: 6px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .eq-cap a { color: #38bdf8; text-decoration: none; font-weight: 800; }
+  .eq-cap a:hover { text-decoration: underline; }
+  .eq-box img { display: block; width: 100%; height: auto; }
 
   .code-lbl { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #34d399; margin-bottom: 6px; }
   .code-blk {
