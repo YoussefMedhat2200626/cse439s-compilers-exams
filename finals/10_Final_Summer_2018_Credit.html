@@ -153,6 +153,15 @@
       display: block; width: 100%; height: auto; border-radius: 8px;
       border: 1px solid var(--border); background: #fff;
     }
+    .q-vid-box {
+      margin-top: 10px; border: 1px solid rgba(56,189,248,0.45);
+      border-radius: 10px; padding: 10px 12px; background: rgba(15,23,42,0.72);
+      display: none;
+    }
+    .q-vid-box.open { display: block; }
+    .q-vid-title { font-size: 12.5px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+    .q-vid-box video { width: 100%; border-radius: 8px; background: #040914; border: 1px solid var(--border); aspect-ratio: 16/9; display: block; }
+    .btn.vid-btn { border-color: rgba(56,189,248,0.55); color: var(--accent); }
     .q-card {
       position: relative;
       background: var(--surface); border: 1px solid var(--border);
@@ -1474,7 +1483,9 @@
                 ${isOpen ? "Hide Solution" : (steps.length > 1 ? `Step-by-Step Solution (${steps.length} steps)` : "Show Solution")}
               </button>
               ${!isOpen && steps.length > 1 ? `<button type="button" class="btn" data-show-all>Show All Steps</button>` : ""}
+              ${q.video ? `<button type="button" class="btn vid-btn" data-vid-toggle>🎬 Watch Video ▾</button>` : ""}
             </div>
+            ${q.video ? `<div class="q-vid-box" data-vid-box><div class="q-vid-title">🎬 ${esc(q.video.title)}</div><video controls preload="metadata"><source src="${esc(q.video.src)}" type="video/mp4" /><track kind="subtitles" src="${esc(q.video.vtt)}" srclang="en" label="English" default /></video></div>` : ""}
             <div class="exp-box ${isOpen ? "show" : ""}" id="exp-${esc(q.id)}">
               <div class="exp-top">
                 <span class="verdict ${state.skipped[q.id] ? "ok" : "info"}">
@@ -1493,6 +1504,24 @@
               </div>
             </div>
           `;
+
+          const vidBtn = card.querySelector("[data-vid-toggle]");
+          if (vidBtn && q.video) {
+            const vidBox = card.querySelector("[data-vid-box]");
+            const vidEl = vidBox.querySelector("video");
+            let jumped = false;
+            vidBtn.onclick = () => {
+              const open = vidBox.classList.toggle("open");
+              vidBtn.textContent = open ? "🎬 Hide Video ▴" : "🎬 Watch Video ▾";
+              if (open && !jumped && q.video.start) {
+                jumped = true;
+                const seek = () => { try { vidEl.currentTime = q.video.start; } catch(e){} };
+                if (vidEl.readyState >= 1) seek(); else vidEl.addEventListener("loadedmetadata", seek, { once: true });
+              } else if (!open) {
+                vidEl.pause();
+              }
+            };
+          }
 
           if (isOpen) {
             const container = card.querySelector("[data-steps-container]");
