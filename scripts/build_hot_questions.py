@@ -49,8 +49,8 @@ RULES = [
 
 
 def group_prefix(num_str: str) -> str:
-    """Return parent question group key: '2a.3' -> '2a', '1f.2' -> '1f', '4c' -> '4', '3b.2' -> '3b'."""
-    s = str(num_str or "").strip().lower()
+    """Return parent question group key: 'Q2a.3' -> '2a', '1f.2' -> '1f', 'Q3f' -> '3', 'q4b_1' -> '4b'."""
+    s = re.sub(r"^q+", "", str(num_str or "").strip().lower())
     m = re.match(r"^(\d+[a-z]?)(?:\.\d+|_[0-9]+)$", s)
     if m:
         return m.group(1)
@@ -199,7 +199,7 @@ def main():
             "pct": round(cnt / max_cnt * 100),
             "tier": tier,
             "repTerm": rep["term"],
-            "repNum": rep["number"],
+            "repNum": re.sub(r"^[Qq]+", "", str(rep["number"])),
             "repHref": rep["examFile"],
             "slideRef": rep["slideRef"],
             "screenshot": shot_b64,
