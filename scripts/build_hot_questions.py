@@ -213,6 +213,46 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .back-btn:hover { background: var(--fire-2); color: #09070a; transform: translateY(-1px); }
 
+  /* Sticky Fire Timer */
+  .fire-timer-bar {
+    position: sticky; top: 10px; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 16px; border-radius: 14px; margin-bottom: 16px;
+    background: linear-gradient(90deg, rgba(28,12,10,0.95), rgba(45,17,8,0.95), rgba(24,14,18,0.95));
+    border: 1.5px solid rgba(249,115,22,0.65);
+    box-shadow: 0 6px 26px rgba(255,69,0,0.28), inset 0 0 18px rgba(251,191,36,0.08);
+    backdrop-filter: blur(8px);
+  }
+  .ft-left { display: flex; align-items: center; gap: 10px; }
+  .ft-clock {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    font-size: 22px; font-weight: 900; letter-spacing: 1px;
+    background: linear-gradient(90deg, #fff7ed, #fbbf24, #f97316);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 18px rgba(249,115,22,0.45);
+  }
+  .ft-clock.overtime {
+    background: linear-gradient(90deg, #fecaca, #ef4444, #f97316);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: pulseOver 1s ease-in-out infinite;
+  }
+  @keyframes pulseOver { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  .ft-tag {
+    font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(249,115,22,0.18); color: #fdba74; border: 1px solid rgba(249,115,22,0.45);
+  }
+  .ft-tag.overtime { background: rgba(239,68,68,0.22); color: #fca5a5; border-color: #ef4444; }
+  .ft-btns { display: flex; gap: 7px; align-items: center; }
+  .ft-btn {
+    border: 1px solid rgba(249,115,22,0.5); background: rgba(249,115,22,0.14); color: #fed7aa;
+    padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .ft-btn:hover { background: var(--fire-2); color: #09070a; border-color: #fbbf24; }
+  .ft-bar-wrap { width: 100%; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 2px; }
+  .ft-bar-fill { height: 100%; background: linear-gradient(90deg, #dc2626, #f97316, #fbbf24); transition: width 0.8s linear; }
+
   .hero {
     position: relative; border-radius: 20px; padding: 28px 26px; margin-bottom: 22px;
     background: linear-gradient(135deg, rgba(255,69,0,0.16), rgba(249,115,22,0.09) 48%, rgba(20,16,22,0.94));
@@ -345,6 +385,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="top-nav">
     <a class="back-btn" href="index.html">← Back to All 17 Final Exams</a>
     <a class="back-btn" href="student_solutions.html" style="border-color:rgba(34,197,94,0.45);color:#86efac;background:rgba(34,197,94,0.12);">📝 Audited Student Solutions</a>
+  </div>
+
+  <div class="fire-timer-bar" id="fireTimerBar">
+    <div class="ft-left">
+      <span class="flame-icon" style="font-size:22px;">🔥</span>
+      <span class="ft-clock" id="ftClock">02:00:00</span>
+      <span class="ft-tag" id="ftTag">2H EXAM DRILL</span>
+    </div>
+    <div class="ft-btns">
+      <button class="ft-btn" id="ftToggle" type="button">⏸ Pause</button>
+      <button class="ft-btn" id="ftReset" type="button">↺ Reset 2h</button>
+    </div>
+    <div class="ft-bar-wrap"><div class="ft-bar-fill" id="ftFill" style="width:100%"></div></div>
   </div>
 
   <div class="hero">
@@ -485,6 +538,48 @@ document.querySelectorAll(".fbtn").forEach(btn => {
 });
 document.getElementById("qSearch").oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
 render();
+
+// Persistent 2-Hour Fire Timer (counts down + tracks overtime, survives reload!)
+(function initFireTimer() {
+  const KEY = "cse439s_fire_timer_v1";
+  const TOTAL = 7200;
+  let st = { rem: TOTAL, paused: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved.rem === "number") st = saved;
+  } catch (e) {}
+  const clk = document.getElementById("ftClock");
+  const tag = document.getElementById("ftTag");
+  const fill = document.getElementById("ftFill");
+  const tBtn = document.getElementById("ftToggle");
+  const rBtn = document.getElementById("ftReset");
+
+  function fmt(sec) {
+    const neg = sec < 0;
+    const a = Math.abs(sec);
+    const h = String(Math.floor(a / 3600)).padStart(2, "0");
+    const m = String(Math.floor((a % 3600) / 60)).padStart(2, "0");
+    const s = String(a % 60).padStart(2, "0");
+    return (neg ? "+" : "") + `${h}:${m}:${s}`;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {} }
+  function draw() {
+    clk.textContent = fmt(st.rem);
+    const over = st.rem < 0;
+    clk.classList.toggle("overtime", over);
+    tag.classList.toggle("overtime", over);
+    tag.textContent = over ? "🔥 OVERTIME" : (st.paused ? "PAUSED" : "2H EXAM DRILL");
+    tBtn.textContent = st.paused ? "▶ Resume" : "⏸ Pause";
+    const pct = over ? 100 : Math.max(0, Math.min(100, (st.rem / TOTAL) * 100));
+    fill.style.width = pct.toFixed(2) + "%";
+  }
+  tBtn.onclick = () => { st.paused = !st.paused; save(); draw(); };
+  rBtn.onclick = () => { st = { rem: TOTAL, paused: false }; save(); draw(); };
+  setInterval(() => {
+    if (!st.paused) { st.rem--; save(); draw(); }
+  }, 1000);
+  draw();
+})();
 </script>
 </body>
 </html>
