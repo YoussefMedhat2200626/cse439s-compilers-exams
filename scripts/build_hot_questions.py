@@ -48,29 +48,77 @@ RULES = [
 ]
 
 
-def crop_question_b64(img_rel: str, band):
-    img_path = os.path.normpath(os.path.join(BASE_OUT, "finals", img_rel))
-    if not os.path.exists(img_path):
+def group_prefix(num_str: str) -> str:
+    """Return parent question group key: '2a.3' -> '2a', '1f.2' -> '1f', '4c' -> '4', '3b.2' -> '3b'."""
+    s = str(num_str or "").strip().lower()
+    m = re.match(r"^(\d+[a-z]?)(?:\.\d+|_[0-9]+)$", s)
+    if m:
+        return m.group(1)
+    m2 = re.match(r"^(\d+)[a-z]$", s)
+    if m2:
+        return m2.group(1)
+    return s
+
+
+def crop_full_question_b64(exam: dict, target_page: int, target_q: dict):
+    """Crop the FULL parent question (including its grammar/stem, even if split across subparts or previous page)."""
+    pages_by_no = {p["page"]: p for p in exam["pages"]}
+    pg = pages_by_no.get(target_page)
+    if not pg:
         return ""
-    im = Image.open(img_path).convert("RGB")
-    W, H = im.size
-    if band and len(band) == 2:
-        y1_pct, y2_pct = float(band[0]), float(band[1])
-        # Ensure generous readable height (>= 14% of page) and slight padding
-        span = max(y2_pct - y1_pct, 11.0)
-        y1 = max(0, int(((y1_pct - 2.0) / 100.0) * H))
-        y2 = min(H, int(((y1_pct + span + 2.5) / 100.0) * H))
+    pref = group_prefix(target_q.get("number", target_q["id"]))
+    same_grp = [q for q in pg["questions"] if group_prefix(q.get("number", q["id"])) == pref and q.get("imgBand")]
+    band = target_q.get("imgBand")
+
+    crops = []
+    # Always prepend parent grammar/stem from previous page if the same question group started there (e.g. Q4a on P3 for Q4b..Q4f on P4)
+    prev_pg = pages_by_no.get(target_page - 1)
+    if prev_pg:
+        prev_grp = [q for q in prev_pg["questions"] if group_prefix(q.get("number", q["id"])) == pref and q.get("imgBand")]
+        if prev_grp:
+            p_path = os.path.normpath(os.path.join(BASE_OUT, "finals", prev_pg["image"]))
+            if os.path.exists(p_path):
+                pim = Image.open(p_path).convert("RGB")
+                pW, pH = pim.size
+                py1 = max(0, int(((min(q["imgBand"][0] for q in prev_grp) - 1.5) / 100.0) * pH))
+                py2 = min(pH, int(((max(q["imgBand"][1] for q in prev_grp) + 1.5) / 100.0) * pH))
+                crops.append(pim.crop((int(pW * 0.04), py1, int(pW * 0.96), py2)))
+
+    img_path = os.path.normpath(os.path.join(BASE_OUT, "finals", pg["image"]))
+    if os.path.exists(img_path):
+        im = Image.open(img_path).convert("RGB")
+        W, H = im.size
+        if same_grp and band:
+            y1_pct = min(q["imgBand"][0] for q in same_grp)
+            y2_pct = max(band[1], y1_pct + 10.0)
+        elif band:
+            y1_pct, y2_pct = float(band[0]), max(float(band[1]), float(band[0]) + 10.0)
+        else:
+            y1_pct, y2_pct = 0.0, 50.0
+        y1 = max(0, int(((y1_pct - 1.5) / 100.0) * H))
+        y2 = min(H, int(((y2_pct + 1.5) / 100.0) * H))
+        crops.append(im.crop((int(W * 0.04), y1, int(W * 0.96), y2)))
+
+    if not crops:
+        return ""
+    if len(crops) == 1:
+        final_im = crops[0]
     else:
-        y1, y2 = 0, int(H * 0.45)
-    # Trim empty side margins slightly (keep 92% center width)
-    x1, x2 = int(W * 0.04), int(W * 0.96)
-    crop = im.crop((x1, y1, x2, y2))
-    # Resize down if ultra-wide to keep HTML fast & crisp
-    if crop.width > 1100:
-        nh = int(crop.height * (1100 / crop.width))
-        crop = crop.resize((1100, nh), Image.LANCZOS)
+        tw = max(c.width for c in crops)
+        resized = [c if c.width == tw else c.resize((tw, int(c.height * tw / c.width)), Image.LANCZOS) for c in crops]
+        gap = 6
+        th = sum(c.height for c in resized) + gap * (len(resized) - 1)
+        final_im = Image.new("RGB", (tw, th), (249, 115, 22))
+        y = 0
+        for c in resized:
+            final_im.paste(c, (0, y))
+            y += c.height + gap
+
+    if final_im.width > 1100:
+        nh = int(final_im.height * (1100 / final_im.width))
+        final_im = final_im.resize((1100, nh), Image.LANCZOS)
     buf = io.BytesIO()
-    crop.save(buf, format="JPEG", quality=82, optimize=True)
+    final_im.save(buf, format="JPEG", quality=82, optimize=True)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -109,6 +157,8 @@ def main():
                         chapter_map[name] = ch
                         buckets[name].append({
                             "order": ex["order"],
+                            "examObj": ex,
+                            "qObj": q,
                             "term": ex["term"],
                             "examFile": ef,
                             "page": pg["page"],
@@ -132,7 +182,7 @@ def main():
     for rank, (name, entries) in enumerate(ranked, 1):
         # Pick the newest entry that has an imgBand (or newest overall)
         rep = next((x for x in entries if x.get("imgBand")), entries[0])
-        shot_b64 = crop_question_b64(rep["pageImage"], rep.get("imgBand"))
+        shot_b64 = crop_full_question_b64(rep["examObj"], rep["page"], rep["qObj"])
         seen_terms = []
         term_links = []
         for x in entries:
