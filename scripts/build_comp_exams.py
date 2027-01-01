@@ -1861,12 +1861,33 @@ INDEX_TEMPLATE = r'''<!DOCTYPE html>
       border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
     }
     .vid-card video { width: 100%; border-radius: 8px; background: #040914; border: 1px solid var(--border); aspect-ratio: 16/9; }
+    @keyframes fireGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(249,115,22,0.35), inset 0 0 14px rgba(251,191,36,0.08); border-color: rgba(249,115,22,0.75); }
+      50% { box-shadow: 0 0 32px rgba(255,69,0,0.6), inset 0 0 22px rgba(251,191,36,0.16); border-color: #fbbf24; }
+    }
+    @keyframes fireBob { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.16) rotate(4deg); } }
+    .fire-banner {
+      display: block; text-decoration: none; color: inherit; margin-bottom: 22px;
+      border-radius: 14px; padding: 17px 20px; border: 1.5px solid rgba(249,115,22,0.75);
+      background: linear-gradient(135deg, rgba(220,38,38,0.22), rgba(249,115,22,0.15) 55%, rgba(251,191,36,0.12));
+      animation: fireGlow 2.4s ease-in-out infinite; transition: transform .16s ease;
+    }
+    .fire-banner:hover { transform: translateY(-2px); }
+    .fire-ico { display: inline-block; animation: fireBob 1.5s ease-in-out infinite; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Design of Compilers (CSE439s) — Final Exams</h1>
     <p class="sub">All 17 Dr. Sahar Final Exams (newest → oldest). Original exam pages on the left; interactive step-by-step solutions, HTML tables, and live SVG NFA/DFA simulators on the right.</p>
+    <a class="fire-banner" href="hot_questions.html">
+      <div class="card-top">
+        <span class="order-tag" style="background:linear-gradient(90deg,#dc2626,#f97316);color:#fff;">🔥 INFERNO RANKING · MOST → LEAST REPEATED</span>
+        <span style="font-size:13px;font-weight:900;color:#fbbf24;">Open Fire Index →</span>
+      </div>
+      <div class="card-title" style="font-size:17.5px;color:#fff7ed;"><span class="fire-ico">🔥</span> Most Repeated Final Exam Questions (15× down to 2×)</div>
+      <div class="card-meta" style="color:#fed7aa;">Ranked across all 17 Dr. Sahar Finals with exact repeat counts, real exam screenshots, and slide-verified answers directly below every question.</div>
+    </a>
     <h2>🎬 English Video Explanations (1080p · Animated)</h2>
     <div class="vid-grid">
       <div class="vid-card">
