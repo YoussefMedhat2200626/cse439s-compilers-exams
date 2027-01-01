@@ -1880,6 +1880,14 @@ INDEX_TEMPLATE = r'''<!DOCTYPE html>
   <div class="wrap">
     <h1>Design of Compilers (CSE439s) — Final Exams</h1>
     <p class="sub">All 17 Dr. Sahar Final Exams (newest → oldest). Original exam pages on the left; interactive step-by-step solutions, HTML tables, and live SVG NFA/DFA simulators on the right.</p>
+    <a class="card" href="algorithms.html" style="margin-bottom:14px;border-color:rgba(56,189,248,0.65);background:linear-gradient(135deg,rgba(56,189,248,0.18),rgba(16,185,129,0.14));box-shadow:0 0 22px rgba(56,189,248,0.22);">
+      <div class="card-top">
+        <span class="order-tag" style="background:linear-gradient(90deg,#0284c7,#10b981);color:#fff;">⚡ OFFICIAL SLIDE SCREENSHOTS · 7 ALGORITHMS</span>
+        <span style="font-size:13px;font-weight:900;color:#38bdf8;">Open Algorithms Sheet →</span>
+      </div>
+      <div class="card-title" style="font-size:17.5px;color:#f8fafc;">⚡ All Compilers Exam Algorithms (Slide Screenshots + 5-Sec Hooks)</div>
+      <div class="card-meta" style="color:#bae6fd;">Left Recursion Removal, Unified LL(1) + AST, LL(1) Table (Slide 35), SLR(1) Conditions &amp; Algorithm, FIRST &amp; FOLLOW — exact lecture slide images + verbatim pseudocode.</div>
+    </a>
     <a class="fire-banner" href="hot_questions.html">
       <div class="card-top">
         <span class="order-tag" style="background:linear-gradient(90deg,#dc2626,#f97316);color:#fff;">🔥 INFERNO RANKING · MOST → LEAST REPEATED</span>
