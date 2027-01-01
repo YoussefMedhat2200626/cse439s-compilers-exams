@@ -74,10 +74,17 @@ def crop_question_b64(img_rel: str, band):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def clean_explanation_for_display(ex: str) -> str:
-    # Strip internal [[TREE:...]] / [[RAILROAD:...]] / [[LR0_...]] JSON blobs cleanly
-    ex = re.sub(r"\[\[(?:TREE|RAILROAD|LR0_NFA|LR0_DFA|AUTO):.*?\]\]", "", ex, flags=re.S)
-    return ex.strip()
+def extract_exam_renderer():
+    src = open("/home/goldest/.gemini/antigravity/brain/0672d645-24f1-4637-847d-eb076187428e/scratch/build_comp_exams.py", encoding="utf-8").read()
+    # Extract CSS from /* Real HTML Tables ... */ to </style> inside EXAM_HTML_TEMPLATE
+    c1 = src.index("/* Real HTML Tables (replaces all ASCII tables!) */")
+    c2 = src.index("</style>", c1)
+    rich_css = src[c1:c2]
+    # Extract JS from function esc(s) to just before function applyZoom()
+    j1 = src.index("    function esc(s) {")
+    j2 = src.index("    function applyZoom() {", j1)
+    rich_js = "    const SLIDE_IMAGES = {};\n" + src[j1:j2]
+    return rich_css, rich_js
 
 
 def exam_filename(e: dict) -> str:
@@ -109,7 +116,9 @@ def main():
                             "id": q["id"],
                             "number": q.get("number", q["id"]),
                             "prompt": q.get("prompt", ""),
-                            "explanation": clean_explanation_for_display(q.get("explanation", "")),
+                            "explanation": q.get("explanation", ""),
+                            "lr0Nfa": q.get("lr0Nfa"),
+                            "lr0Dfa": q.get("lr0Dfa"),
                             "answer": q.get("answer", ""),
                             "slideRef": q.get("slideRef", ""),
                             "imgBand": q.get("imgBand"),
@@ -146,11 +155,19 @@ def main():
             "screenshot": shot_b64,
             "prompt": rep["prompt"],
             "explanation": rep["explanation"],
+            "lr0Nfa": rep.get("lr0Nfa"),
+            "lr0Dfa": rep.get("lr0Dfa"),
             "answer": rep["answer"],
             "exams": term_links,
         })
 
-    html_doc = HTML_TEMPLATE.replace("__ITEMS_JSON__", json.dumps(items_payload, ensure_ascii=False))
+    rich_css, rich_js = extract_exam_renderer()
+    html_doc = (
+        HTML_TEMPLATE
+        .replace("__RICH_CSS__", rich_css)
+        .replace("__RICH_JS__", rich_js)
+        .replace("__ITEMS_JSON__", json.dumps(items_payload, ensure_ascii=False))
+    )
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(html_doc)
     mb = os.path.getsize(OUT_HTML) / (1024 * 1024)
@@ -167,8 +184,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   :root {
     --bg: #09070a; --surface: #141016; --surface-2: #1d151e; --code-bg: #0d0a10;
     --border: rgba(249,115,22,0.28); --text: #f8fafc; --muted: #b8a59e;
+    --accent: #38bdf8; --accent-soft: rgba(56,189,248,0.14);
+    --amber: #f59e0b; --amber-soft: rgba(245,158,11,0.15);
+    --red: #ef4444; --red-soft: rgba(239,68,68,0.15);
+    --green: #22c55e; --green-soft: rgba(34,197,94,0.15);
     --fire-1: #ff4500; --fire-2: #f97316; --fire-3: #fbbf24; --fire-glow: rgba(249,115,22,0.45);
-    --green: #22c55e; --cyan: #38bdf8;
+    --cyan: #38bdf8;
   }
   * { box-sizing: border-box; }
   body {
@@ -302,13 +323,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   .ans-lbl { font-size: 13px; font-weight: 900; color: #4ade80; letter-spacing: 0.4px; text-transform: uppercase; }
   .slide-ref { font-size: 12px; font-weight: 700; color: #7dd3fc; background: rgba(56,189,248,0.12); padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.3); }
-  .ans-body { font-size: 13.5px; color: #e2e8f0; white-space: pre-wrap; font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace; overflow-x: auto; }
+  .ans-body { font-size: 13.5px; color: #e2e8f0; display: flex; flex-direction: column; gap: 10px; overflow-x: auto; }
   .ans-body.collapsed { display: none; }
-
-  table.sol-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; background: #070b14; }
-  table.sol-table th, table.sol-table td { padding: 6px 9px; border: 1px solid #334155; text-align: left; white-space: nowrap; }
-  table.sol-table th { background: #1e293b; color: #38bdf8; font-weight: 800; }
-  .cell-trick { background: rgba(245,158,11,0.24) !important; border: 2px solid #f59e0b !important; color: #fde68a !important; font-weight: 800; }
+  .step-item { background: rgba(15,23,42,0.68); border: 1px solid rgba(56,189,248,0.2); border-radius: 10px; padding: 10px 13px; }
+  .step-badge { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+  .step-text { white-space: pre-wrap; font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace; font-size: 13px; line-height: 1.5; }
+  .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #0b1120; border-color: var(--accent); }
+  __RICH_CSS__
   .ans-final {
     margin-top: 10px; padding: 9px 12px; border-radius: 8px;
     background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.4);
@@ -374,36 +397,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 })();
 
 const ITEMS = __ITEMS_JSON__;
-
-function esc(s) {
-  return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-
-function renderExplanation(text) {
-  const lines = String(text || "").split("\n");
-  let out = "", i = 0;
-  while (i < lines.length) {
-    if (/^\+[-+]+\+$/.test(lines[i].trim())) {
-      const tbl = [];
-      while (i < lines.length && (/^\+[-+]+\+$/.test(lines[i].trim()) || /^\|.*\|$/.test(lines[i].trim()))) {
-        tbl.push(lines[i].trim()); i++;
-      }
-      const rows = tbl.filter(l => l.startsWith("|")).map(l => l.slice(1, -1).split("|").map(c => c.trim()));
-      if (rows.length >= 2) {
-        const ths = rows[0].map(h => `<th>${esc(h)}</th>`).join("");
-        const trs = rows.slice(1).map(r => "<tr>" + r.map(c => {
-          if (/^★\s*/.test(c)) return `<td class="cell-trick">${esc(c.replace(/^★\s*/, ""))}</td>`;
-          return `<td>${esc(c)}</td>`;
-        }).join("") + "</tr>").join("");
-        out += `<table class="sol-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
-        continue;
-      }
-    }
-    out += esc(lines[i]) + "\n";
-    i++;
-  }
-  return out;
-}
+__RICH_JS__
 
 let activeTier = "all", query = "";
 function render() {
@@ -444,13 +438,34 @@ function render() {
       </div>` : ""}
       <div class="ans-box">
         <div class="ans-head" data-toggle>
-          <span class="ans-lbl">✓ Slide-Verified Answer (${esc(it.repTerm)} Q${esc(it.repNum)})</span>
+          <span class="ans-lbl">✓ Exact Reference Exam Answer (${esc(it.repTerm)} Q${esc(it.repNum)})</span>
           <span style="font-size:12px;color:#94a3b8;font-weight:700;" data-arr>Hide ▴</span>
         </div>
-        <div class="ans-body">${renderExplanation(it.explanation)}${it.answer ? `<div class="ans-final">Final Answer: ${esc(it.answer)}</div>` : ""}</div>
+        <div class="ans-body" data-ans-body></div>
       </div>
     `;
-    const body = card.querySelector(".ans-body");
+    const body = card.querySelector("[data-ans-body]");
+    if (it.lr0Nfa) body.appendChild(createLr0NfaWidget(it.lr0Nfa));
+    if (it.lr0Dfa) body.appendChild(createLr0DfaWidget(it.lr0Dfa));
+    const steps = parseIntoSteps(it.explanation);
+    steps.forEach((st, si) => {
+      const sEl = document.createElement("div");
+      sEl.className = "step-item";
+      if (steps.length > 1) {
+        const sb = document.createElement("div");
+        sb.className = "step-badge";
+        sb.textContent = `Step ${si + 1} of ${steps.length}`;
+        sEl.appendChild(sb);
+      }
+      sEl.appendChild(renderStepBlock(st, !!it.lr0Dfa));
+      body.appendChild(sEl);
+    });
+    if (it.answer) {
+      const fin = document.createElement("div");
+      fin.className = "ans-final";
+      fin.innerHTML = "Final Answer: " + prettyText(it.answer);
+      body.appendChild(fin);
+    }
     const arr = card.querySelector("[data-arr]");
     card.querySelector("[data-toggle]").onclick = () => {
       const c = body.classList.toggle("collapsed");
